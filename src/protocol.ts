@@ -9,7 +9,7 @@ export type HelperEvent =
   | { type: "permission"; status: string }
   | { type: "assets"; lang: string; status: string }
   | { type: "download-progress"; lang: string; value: number }
-  | { type: "ready"; mode: string; langs: string[] }
+  | { type: "ready"; langs: string[] }
   | { type: "level"; db: number; threshold?: number }
   | { type: "vad"; floor: number; threshold: number }
   | { type: "speech"; detected: boolean }
@@ -68,7 +68,6 @@ export function parseHelperEvent(line: string): HelperEvent | null {
     case "ready":
       return {
         type: "ready",
-        mode: String(parsed.mode ?? ""),
         langs: Array.isArray(parsed.langs) ? parsed.langs.map(String) : [],
       };
     case "level": {

@@ -3,8 +3,6 @@
  * No runtime dependencies so these can be unit-tested with `node --test`.
  */
 
-export type LangMode = "auto" | "zh" | "en";
-
 export interface ResultEntry {
   lang: string;
   text: string;
@@ -53,23 +51,19 @@ function clamp01(value: number): number {
 
 /**
  * Picks the best transcript among language modules.
- * Confidence comes from the recognizer; script affinity and the selected mode
- * break ties.
+ * Confidence comes from the recognizer; script affinity breaks ties.
  */
-export function selectBestResult(results: ResultEntry[], mode: LangMode): Selection | null {
+export function selectBestResult(results: ResultEntry[]): Selection | null {
   const candidates = results
     .map((entry) => ({ ...entry, normalized: normalizeTranscript(entry.text) }))
     .filter((entry) => entry.normalized.length > 0);
   if (candidates.length === 0) return null;
-
-  const preferred = mode === "zh" ? "zh-CN" : mode === "en" ? "en-US" : null;
 
   const scored = candidates.map((entry) => {
     let score = clamp01(entry.confidence);
     const hasCjk = CJK_CHAR.test(entry.normalized);
     if (entry.lang === "zh-CN" && hasCjk) score += 0.05;
     if (entry.lang === "en-US" && !hasCjk && /[A-Za-z]/.test(entry.normalized)) score += 0.05;
-    if (preferred && entry.lang === preferred) score += 0.15;
     return { ...entry, score };
   });
 
@@ -98,24 +92,4 @@ export function insertTranscript(existing: string, transcript: string): string {
   const clean = transcript.trim();
   if (!clean) return existing;
   return existing + insertPrefixFor(existing, clean) + clean;
-}
-
-export function cycleLanguageMode(mode: LangMode): LangMode {
-  if (mode === "auto") return "zh";
-  if (mode === "zh") return "en";
-  return "auto";
-}
-
-export function modeLabel(mode: LangMode): string {
-  if (mode === "zh") return "中文";
-  if (mode === "en") return "English";
-  return "自动 Auto";
-}
-
-export function parseModeArg(value: string): LangMode | null {
-  const arg = value.trim().toLowerCase();
-  if (arg === "auto" || arg === "自动") return "auto";
-  if (arg === "zh" || arg === "zh-cn" || arg === "cn" || arg === "中文") return "zh";
-  if (arg === "en" || arg === "en-us" || arg === "english" || arg === "英文") return "en";
-  return null;
 }

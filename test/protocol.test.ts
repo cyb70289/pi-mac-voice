@@ -5,9 +5,8 @@ import { createLineParser, parseHelperEvent, type HelperEvent } from "../src/pro
 
 test("parseHelperEvent parses typed events", () => {
   assert.deepEqual(parseHelperEvent('{"type":"preparing"}'), { type: "preparing" });
-  assert.deepEqual(parseHelperEvent('{"type":"ready","mode":"auto","langs":["zh-CN","en-US"]}'), {
+  assert.deepEqual(parseHelperEvent('{"type":"ready","langs":["zh-CN","en-US"]}'), {
     type: "ready",
-    mode: "auto",
     langs: ["zh-CN", "en-US"],
   });
   assert.deepEqual(parseHelperEvent('{"type":"result","lang":"zh-CN","text":"你好","confidence":0.9}'), {

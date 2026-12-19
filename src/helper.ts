@@ -12,7 +12,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { createLineParser, type HelperEvent } from "./protocol.ts";
-import type { LangMode } from "./transcript.ts";
 
 export class HelperError extends Error {
   code: string;
@@ -170,7 +169,6 @@ async function buildHelper(log?: (message: string) => void): Promise<string> {
 }
 
 export interface SttOptions {
-  mode: LangMode;
   maxSeconds?: number;
   silenceMs?: number;
   noSpeechMs?: number;
@@ -193,8 +191,6 @@ export interface SttProcess {
 
 export function startStt(binary: string, options: SttOptions): SttProcess {
   const args = [
-    "--mode",
-    options.mode,
     "--max-seconds",
     String(options.maxSeconds ?? 60),
     "--silence-ms",
@@ -275,7 +271,6 @@ export function runSetup(binary: string, onEvent: (event: HelperEvent) => void):
     let settled = false;
 
     const handle = runHelper(binary, ["--setup"], {
-      mode: "auto",
       onEvent: (event) => {
         onEvent(event);
         if (event.type === "setup") {

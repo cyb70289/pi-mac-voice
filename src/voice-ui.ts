@@ -1,6 +1,6 @@
 /**
- * The listening screen shown while the kid speaks. It replaces the editor
- * until the session ends, so stray typing cannot corrupt or submit anything.
+ * The listening screen shown while recording. It replaces the editor until the
+ * session ends, so stray typing cannot corrupt or submit anything.
  */
 
 import fs from "node:fs";
@@ -12,7 +12,6 @@ import { matchesKey, truncateToWidth, visibleWidth } from "@earendil-works/pi-tu
 
 import { ensureHelperBinary, startStt, type SttProcess } from "./helper.ts";
 import type { HelperEvent } from "./protocol.ts";
-import { cycleLanguageMode, modeLabel, type LangMode } from "./transcript.ts";
 import { createInitialState, finalResult, reduceEvent, type VoiceState } from "./voice-state.ts";
 
 export interface VoiceResult {
@@ -22,7 +21,6 @@ export interface VoiceResult {
 }
 
 export interface VoiceSessionOptions {
-  mode: LangMode;
   shortcut: string;
   maxSeconds?: number;
   silenceMs?: number;
@@ -161,9 +159,9 @@ export class VoiceSession {
     this.theme = args.theme;
     this.done = args.done;
     this.options = args.options;
-    this.state = createInitialState(args.options.mode);
+    this.state = createInitialState();
     resetDebugLog();
-    appendDebugLog(`mode=${args.options.mode} shortcut=${args.options.shortcut}`);
+    appendDebugLog(`shortcut=${args.options.shortcut}`);
     void this.begin();
   }
 
@@ -196,7 +194,6 @@ export class VoiceSession {
   private spawn(binary: string, gen: number): void {
     const maxSeconds = this.options.maxSeconds ?? DEFAULT_MAX_SECONDS;
     const child = startStt(binary, {
-      mode: this.state.mode,
       maxSeconds,
       silenceMs: this.options.silenceMs ?? 2000,
       noSpeechMs: this.options.noSpeechMs ?? 12000,
@@ -310,17 +307,6 @@ export class VoiceSession {
       return;
     }
 
-    if (
-      this.state.phase === "listening" ||
-      this.state.phase === "preparing" ||
-      this.state.phase === "downloading"
-    ) {
-      if (safeMatch(data, "tab")) {
-        this.switchLanguage();
-        return;
-      }
-    }
-
     if (this.state.phase === "listening") {
       if (safeMatch(data, "enter") || safeMatch(data, this.options.shortcut)) {
         this.finishNow();
@@ -377,26 +363,6 @@ export class VoiceSession {
     this.complete({ text, lang, reason: text ? reason : "empty" });
   }
 
-  private switchLanguage(): void {
-    if (this.finished) return;
-    if (this.state.phase === "finishing" || this.state.phase === "error") return;
-
-    const mode = cycleLanguageMode(this.state.mode);
-    this.generation++;
-    this.clearTimers();
-    const child = this.child;
-    this.child = null;
-    try {
-      child?.kill();
-    } catch {
-      // ignore
-    }
-    this.finishRequested = false;
-    this.state = createInitialState(mode);
-    this.bump();
-    void this.begin();
-  }
-
   // MARK: - Rendering
 
   invalidate(): void {
@@ -417,10 +383,8 @@ export class VoiceSession {
     return this.cachedLines;
   }
 
-  private headerLine(width: number, plainTitle: string, styledTitle: string): string {
-    const badge = `[${modeLabel(this.state.mode)}]`;
-    const pad = Math.max(1, width - visibleWidth(plainTitle) - visibleWidth(badge));
-    return truncateToWidth(`${styledTitle}${" ".repeat(pad)}${this.theme.fg("accent", badge)}`, width);
+  private headerLine(width: number, styledTitle: string): string {
+    return truncateToWidth(styledTitle, width);
   }
 
   private meterLine(): string {
@@ -466,7 +430,7 @@ export class VoiceSession {
 
     if (state.phase === "downloading") {
       const titlePlain = "📥 正在准备语音模型 · Preparing speech model";
-      out.push(this.headerLine(width, titlePlain, t.bold(t.fg("accent", titlePlain))));
+      out.push(this.headerLine(width, t.bold(t.fg("accent", titlePlain))));
       out.push("");
       const lang = state.download?.lang ?? "";
       const langName = lang === "en-US" ? "English" : lang.startsWith("zh") ? "中文" : lang;
@@ -485,7 +449,7 @@ export class VoiceSession {
 
     if (state.phase === "preparing") {
       const titlePlain = "🎤 正在准备语音识别… Preparing…";
-      out.push(this.headerLine(width, titlePlain, t.bold(t.fg("accent", titlePlain))));
+      out.push(this.headerLine(width, t.bold(t.fg("accent", titlePlain))));
       out.push("");
       out.push(`  ${t.fg("muted", "请稍等… One moment…")}`);
       out.push("");
@@ -495,7 +459,7 @@ export class VoiceSession {
 
     if (state.phase === "finishing") {
       const titlePlain = "✨ 正在整理文字… Finishing…";
-      out.push(this.headerLine(width, titlePlain, t.bold(t.fg("accent", titlePlain))));
+      out.push(this.headerLine(width, t.bold(t.fg("accent", titlePlain))));
       out.push("");
       for (const line of this.textLines(width, false)) out.push(line);
       return out;
@@ -503,16 +467,14 @@ export class VoiceSession {
 
     // Listening
     const titlePlain = "🎤 说话吧 · Speak now";
-    out.push(this.headerLine(width, titlePlain, t.bold(t.fg("accent", titlePlain))));
+    out.push(this.headerLine(width, t.bold(t.fg("accent", titlePlain))));
     out.push("");
     out.push(this.meterLine());
     out.push("");
     for (const line of this.textLines(width, true)) out.push(line);
     out.push("");
-    out.push(
-      `  ${t.fg("dim", `说完停顿一下会自动结束 · Enter 完成 · Esc 取消 · Tab 切换语言`)}`,
-    );
-    out.push(`  ${t.fg("dim", "Pause to finish automatically · Tab language · Esc cancel")}`);
+    out.push(`  ${t.fg("dim", "说完停顿一下会自动结束 · Enter 完成 · Esc 取消")}`);
+    out.push(`  ${t.fg("dim", "Pause to finish automatically · Enter done · Esc cancel")}`);
     return out;
   }
 }

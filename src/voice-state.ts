@@ -4,12 +4,11 @@
  */
 
 import type { HelperEvent } from "./protocol.ts";
-import { selectBestResult, type LangMode, type ResultEntry } from "./transcript.ts";
+import { selectBestResult, type ResultEntry } from "./transcript.ts";
 
 export type VoicePhase = "preparing" | "downloading" | "listening" | "finishing" | "error";
 
 export interface VoiceState {
-  mode: LangMode;
   phase: VoicePhase;
   results: Record<string, ResultEntry>;
   displayText: string;
@@ -21,9 +20,8 @@ export interface VoiceState {
   done: { reason: string; text: string; lang: string | null } | null;
 }
 
-export function createInitialState(mode: LangMode): VoiceState {
+export function createInitialState(): VoiceState {
   return {
-    mode,
     phase: "preparing",
     results: {},
     displayText: "",
@@ -37,7 +35,7 @@ export function createInitialState(mode: LangMode): VoiceState {
 }
 
 function recomputeDisplay(state: VoiceState): VoiceState {
-  const selection = selectBestResult(Object.values(state.results), state.mode);
+  const selection = selectBestResult(Object.values(state.results));
   return {
     ...state,
     displayText: selection?.text ?? "",
@@ -84,7 +82,14 @@ export function reduceEvent(state: VoiceState, event: HelperEvent): VoiceState {
       return { ...state, speechDetected: event.detected };
 
     case "result": {
-      const next = reduceEventResult(state, event);
+      if (!event.lang) return state;
+      const next: VoiceState = {
+        ...state,
+        results: {
+          ...state.results,
+          [event.lang]: { lang: event.lang, text: event.text, confidence: event.confidence },
+        },
+      };
       return recomputeDisplay(next);
     }
 
@@ -99,7 +104,7 @@ export function reduceEvent(state: VoiceState, event: HelperEvent): VoiceState {
         return finish("", null);
       }
 
-      const best = selectBestResult(event.results, state.mode);
+      const best = selectBestResult(event.results);
       if (best) return finish(best.text, best.lang);
 
       // Fall back to text already streamed (e.g. helper stopped before final results).
@@ -122,21 +127,18 @@ export function reduceEvent(state: VoiceState, event: HelperEvent): VoiceState {
   }
 }
 
-function reduceEventResult(state: VoiceState, event: Extract<HelperEvent, { type: "result" }>): VoiceState {
-  if (!event.lang) return state;
-  return {
-    ...state,
-    results: {
-      ...state.results,
-      [event.lang]: { lang: event.lang, text: event.text, confidence: event.confidence },
-    },
-  };
-}
-
 /** Converts the final state into the session result. */
 export function finalResult(state: VoiceState): { reason: string; text: string; lang: string | null } | null {
   if (state.error) return { reason: "error", text: "", lang: null };
   if (!state.done) return null;
   if (state.done.text) return state.done;
-  return { ...state.done, reason: state.done.reason === "cancel" ? "cancel" : state.done.reason === "nospeech" ? "nospeech" : "empty" };
+  return {
+    ...state.done,
+    reason:
+      state.done.reason === "cancel"
+        ? "cancel"
+        : state.done.reason === "nospeech"
+          ? "nospeech"
+          : "empty",
+  };
 }

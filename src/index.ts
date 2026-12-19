@@ -1,26 +1,25 @@
 /**
  * pi-mac-voice — native macOS voice input for the Pi editor.
  *
- * Kid-friendly: one key opens a listening screen, speech is transcribed
- * on-device (Apple SpeechAnalyzer), auto-stops on pause, and the text is
- * inserted into the editor. It never auto-sends.
+ * One key opens a listening screen, speech is transcribed on-device with
+ * Apple's SpeechAnalyzer, auto-stops on pause, and the text is inserted into
+ * the editor. It never auto-sends.
  */
 
 import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
-import { loadConfig, saveConfig } from "./config.ts";
+import { loadConfig } from "./config.ts";
 import { ensureHelperBinary, isSupportedPlatform, runSetup } from "./helper.ts";
-import { insertPrefixFor, modeLabel, parseModeArg, type LangMode } from "./transcript.ts";
+import { insertPrefixFor } from "./transcript.ts";
 import { VoiceSession, type VoiceResult } from "./voice-ui.ts";
 
 const DEFAULT_SHORTCUT = "ctrl+q";
 
 export default function (pi: ExtensionAPI) {
-  const initialConfig = loadConfig();
-  const shortcut = process.env.PI_VOICE_KEY?.trim() || initialConfig.shortcut || DEFAULT_SHORTCUT;
+  const shortcut = process.env.PI_VOICE_KEY?.trim() || loadConfig().shortcut || DEFAULT_SHORTCUT;
   let active: VoiceSession | null = null;
 
-  async function startVoice(ctx: ExtensionContext, modeOverride?: LangMode): Promise<void> {
+  async function startVoice(ctx: ExtensionContext): Promise<void> {
     if (ctx.mode !== "tui") {
       ctx.ui.notify("语音输入仅支持交互式 TUI · Voice input needs the interactive TUI", "warning");
       return;
@@ -36,7 +35,6 @@ export default function (pi: ExtensionAPI) {
       return;
     }
 
-    const mode = modeOverride ?? loadConfig().language;
     try {
       const result = await ctx.ui.custom<VoiceResult | null>(
         (tui, theme, _keybindings, done) => {
@@ -44,7 +42,7 @@ export default function (pi: ExtensionAPI) {
             tui,
             theme,
             done,
-            options: { mode, shortcut },
+            options: { shortcut },
           });
           active = session;
           return session;
@@ -83,7 +81,9 @@ export default function (pi: ExtensionAPI) {
       return;
     }
 
-    if (ctx.mode === "tui") ctx.ui.setStatus("voice-setup", "🎤 正在检查麦克风与语音模型… Checking microphone and models…");
+    if (ctx.mode === "tui") {
+      ctx.ui.setStatus("voice-setup", "🎤 正在检查麦克风与语音模型… Checking microphone and models…");
+    }
     const result = await runSetup(binary, (event) => {
       if (ctx.mode !== "tui") return;
       if (event.type === "permission" && event.status === "authorized") {
@@ -115,35 +115,30 @@ export default function (pi: ExtensionAPI) {
   }
 
   function showStatus(ctx: ExtensionCommandContext): void {
-    const config = loadConfig();
     const platform = isSupportedPlatform();
     const availability = platform.ok ? "可用 Available" : `不可用 Unavailable (${platform.reason})`;
-    ctx.ui.notify(
-      `🎤 语音输入 ${availability} · 语言 Language: ${modeLabel(config.language)} · 快捷键 Shortcut: ${shortcut}`,
-      "info",
-    );
+    ctx.ui.notify(`🎤 语音输入 ${availability} · 快捷键 Shortcut: ${shortcut}`, "info");
   }
 
+  const registerShortcut = (key: string) => {
+    pi.registerShortcut(key as Parameters<ExtensionAPI["registerShortcut"]>[0], {
+      description: "🎤 Voice input: speak, auto-stop, insert into editor (never auto-sends)",
+      handler: async (ctx) => {
+        await startVoice(ctx);
+      },
+    });
+  };
+
   try {
-    pi.registerShortcut(shortcut, {
-      description: "🎤 Voice input: speak, auto-stop, insert into editor (never auto-sends)",
-      handler: async (ctx) => {
-        await startVoice(ctx);
-      },
-    });
+    registerShortcut(shortcut);
   } catch {
-    pi.registerShortcut(DEFAULT_SHORTCUT, {
-      description: "🎤 Voice input: speak, auto-stop, insert into editor (never auto-sends)",
-      handler: async (ctx) => {
-        await startVoice(ctx);
-      },
-    });
+    registerShortcut(DEFAULT_SHORTCUT);
   }
 
   pi.registerCommand("voice", {
-    description: "Voice input (macOS on-device): /voice [auto|zh|en] · /voice setup · /voice status",
+    description: "Voice input (macOS native speech): /voice · /voice setup · /voice status",
     getArgumentCompletions: (prefix: string) => {
-      const values = ["auto", "zh", "en", "setup", "status"];
+      const values = ["setup", "status"];
       const query = prefix.trim().toLowerCase();
       const matches = values.filter((value) => value.startsWith(query));
       return matches.length > 0
@@ -151,37 +146,20 @@ export default function (pi: ExtensionAPI) {
         : null;
     },
     handler: async (args, ctx) => {
-      const arg = args.trim();
+      const arg = args.trim().toLowerCase();
       if (!arg) {
         await startVoice(ctx);
         return;
       }
-
-      const lowered = arg.toLowerCase();
-      if (lowered === "setup") {
+      if (arg === "setup") {
         await runVoiceSetup(ctx);
         return;
       }
-      if (lowered === "status") {
+      if (arg === "status") {
         showStatus(ctx);
         return;
       }
-
-      const mode = parseModeArg(arg);
-      if (mode) {
-        const config = loadConfig();
-        saveConfig({ ...config, language: mode });
-        ctx.ui.notify(
-          `语音语言已设为 ${modeLabel(mode)} · Voice language set to ${modeLabel(mode)}`,
-          "info",
-        );
-        return;
-      }
-
-      ctx.ui.notify(
-        "用法 Usage: /voice [auto|zh|en] · /voice setup · /voice status",
-        "warning",
-      );
+      ctx.ui.notify("用法 Usage: /voice · /voice setup · /voice status", "warning");
     },
   });
 

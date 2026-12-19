@@ -1,7 +1,7 @@
 {
   "name": "pi-mac-voice",
   "version": "0.1.0",
-  "description": "Kid-friendly on-device voice input for the Pi editor on macOS 26+ (Apple SpeechAnalyzer, zh/en)",
+  "description": "On-device voice input for the Pi editor on macOS 26+, using native Apple SpeechAnalyzer (no external libraries)",
   "type": "module",
   "keywords": [
     "pi-package",

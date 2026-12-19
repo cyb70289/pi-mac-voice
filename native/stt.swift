@@ -10,7 +10,7 @@
 //   {"type":"permission","status":"authorized"}
 //   {"type":"assets","lang":"zh-CN","status":"checking"|"downloading"|"installed"}
 //   {"type":"download-progress","lang":"zh-CN","value":0.42}
-//   {"type":"ready","mode":"auto","langs":["zh-CN","en-US"]}
+//   {"type":"ready","langs":["zh-CN","en-US"]}
 //   {"type":"level","db":-42.1}
 //   {"type":"speech","detected":true}
 //   {"type":"result","lang":"zh-CN","text":"...","confidence":0.82}
@@ -106,7 +106,6 @@ nonisolated(unsafe) var signalSources: [DispatchSourceSignal] = []
 // MARK: - Options
 
 struct Options {
-    var mode: String = "auto"
     var maxSeconds: Double = 60
     var silenceMs: Double = 2000
     var noSpeechMs: Double = 12000
@@ -128,8 +127,6 @@ struct Options {
             }
 
             switch arg {
-            case "--mode":
-                options.mode = try nextValue()
             case "--max-seconds":
                 guard let value = Double(try nextValue()), value > 0 else {
                     throw HelperError("bad-args", "invalid --max-seconds")
@@ -156,9 +153,6 @@ struct Options {
                 throw HelperError("bad-args", "unknown argument \(arg)")
             }
             index += 1
-        }
-        guard ["auto", "zh", "en"].contains(options.mode) else {
-            throw HelperError("bad-args", "invalid --mode \(options.mode)")
         }
         return options
     }
@@ -363,14 +357,8 @@ func meanConfidence(_ text: AttributedString) -> Double {
     return weight > 0 ? sum / weight : 0.5
 }
 
-func resolveLocales(mode: String) async throws -> [(id: String, locale: Locale)] {
-    let wanted: [String]
-    switch mode {
-    case "zh": wanted = ["zh-CN"]
-    case "en": wanted = ["en-US"]
-    default: wanted = ["zh-CN", "en-US"]
-    }
-
+func resolveLocales() async throws -> [(id: String, locale: Locale)] {
+    let wanted = ["zh-CN", "en-US"]
     var resolved: [(id: String, locale: Locale)] = []
     for identifier in wanted {
         let locale = Locale(identifier: identifier)
@@ -454,7 +442,7 @@ enum Runner {
             throw HelperError("unsupported", "SpeechTranscriber is not available on this Mac")
         }
 
-        let locales = try await resolveLocales(mode: options.mode)
+        let locales = try await resolveLocales()
 
         try await ensureMicrophone(emitter: emitter)
 
@@ -570,7 +558,7 @@ enum Runner {
             throw HelperError("audio", "could not start audio capture: \(error.localizedDescription)")
         }
 
-        emitter.emit(["type": "ready", "mode": options.mode, "langs": langs])
+        emitter.emit(["type": "ready", "langs": langs])
 
         let startedAt = Date()
         var reason: String?
