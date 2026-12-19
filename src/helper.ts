@@ -126,6 +126,7 @@ async function buildHelper(log?: (message: string) => void): Promise<string> {
   const target = path.join(dir, `stt-${hash}`);
   try {
     fs.accessSync(target, fs.constants.X_OK);
+    pruneCache(dir, target);
     return target;
   } catch {
     // not built yet
@@ -140,32 +141,58 @@ async function buildHelper(log?: (message: string) => void): Promise<string> {
   }
 
   log?.("compiling voice helper…");
-  const tmp = `${target}.tmp-${process.pid}`;
-  const args = [
-    "-O",
-    "-parse-as-library",
-    "-module-cache-path",
-    path.join(dir, "module-cache"),
-    source,
-    "-o",
-    tmp,
-  ];
-  const result = await runProcess(swiftc, args, 120_000);
-  if (result.timedOut) {
-    throw new HelperError("helper", "compiling the voice helper timed out");
-  }
-  if (result.code !== 0) {
+  // Build in a temporary directory so Swift's ~78 MB module cache and the
+  // intermediate binary are removed afterwards. Only the final helper stays.
+  const buildDir = fs.mkdtempSync(path.join(os.tmpdir(), "pi-mac-voice-build-"));
+  const tmpBinary = path.join(buildDir, "stt");
+  try {
+    const args = [
+      "-O",
+      "-parse-as-library",
+      "-module-cache-path",
+      path.join(buildDir, "module-cache"),
+      source,
+      "-o",
+      tmpBinary,
+    ];
+    const result = await runProcess(swiftc, args, 120_000);
+    if (result.timedOut) {
+      throw new HelperError("helper", "compiling the voice helper timed out");
+    }
+    if (result.code !== 0) {
+      const detail = result.stderr.trim().split("\n").slice(-6).join("\n");
+      throw new HelperError("helper", `failed to compile the voice helper:\n${detail}`);
+    }
+    fs.chmodSync(tmpBinary, 0o755);
+    fs.renameSync(tmpBinary, target);
+  } finally {
     try {
-      fs.rmSync(tmp, { force: true });
+      fs.rmSync(buildDir, { recursive: true, force: true });
     } catch {
       // ignore
     }
-    const detail = result.stderr.trim().split("\n").slice(-6).join("\n");
-    throw new HelperError("helper", `failed to compile the voice helper:\n${detail}`);
   }
-  fs.chmodSync(tmp, 0o755);
-  fs.renameSync(tmp, target);
+  pruneCache(dir, target);
   return target;
+}
+
+/** Removes stale helper binaries and the legacy compiler cache from older versions. */
+function pruneCache(dir: string, keep: string): void {
+  try {
+    for (const entry of fs.readdirSync(dir)) {
+      const full = path.join(dir, entry);
+      if (full === keep) continue;
+      if (entry.startsWith("stt-") || entry === "module-cache") {
+        try {
+          fs.rmSync(full, { recursive: true, force: true });
+        } catch {
+          // ignore
+        }
+      }
+    }
+  } catch {
+    // ignore
+  }
 }
 
 export interface SttOptions {

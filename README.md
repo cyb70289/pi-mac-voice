@@ -7,12 +7,14 @@ packages — just macOS system frameworks and a small Swift helper compiled with
 the Xcode Command Line Tools.
 
 Chinese and English are both recognized automatically from the same utterance;
-mixed sentences ("帮我写一个 Python 程序") work too. Audio never leaves the Mac.
+mixed sentences ("帮我写一个 Python 程序") work too. Recognition runs completely
+on-device: voice is never sent to a server, and no network is used after the
+one-time speech model download.
 
 ## Usage
 
 ```sh
-pi install /path/to/pi-mac-voice
+pi install https://github.com/cyb70289/pi-mac-voice
 ```
 
 - `ctrl+q` (or `/voice`): open the listening screen and speak. Pause for ~2 s
@@ -67,12 +69,19 @@ Behavior worth knowing:
   VAD calibrates the room noise floor; streamed transcript text also arms the
   silence timer, so quiet speech still auto-stops.
 - The `zh-CN` and `en-US` models run in parallel on the same audio; the result
-  with the better confidence wins (script affinity breaks ties).
+  with the better confidence wins (script affinity breaks ties). Apple's
+  `SpeechTranscriber` is single-locale and has no built-in language detector, so
+  this is the supported way to handle two languages; the Chinese model also
+  picks up embedded English words, but it is not a full code-switching model.
 - Multiple final segments are joined; Chinese spacing around punctuation and
   between characters is normalized. Text is appended at the cursor (a space is
   added only between Latin words); existing editor text is never replaced.
 - `nospeech` and `cancel` results are discarded.
 - Speech models are Apple system assets reserved through `AssetInventory`.
+- Audio is processed from memory buffers: no temporary audio files are written.
+  The only disk artifacts are the compiled helper (~0.2 MB, stale builds are
+  pruned) and a size-capped debug log. When idle (no `ctrl+q` / `/voice`), no
+  helper process, microphone capture, or timers run.
 
 ## Tests
 
