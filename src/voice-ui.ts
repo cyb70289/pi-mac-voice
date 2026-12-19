@@ -97,36 +97,18 @@ function errorHint(code: string): string[] {
   switch (code) {
     case "mic-denied":
     case "mic-restricted":
-      return [
-        "请在 系统设置 → 隐私与安全性 → 麦克风 中允许终端应用使用麦克风，然后重试。",
-        "Allow your terminal app in System Settings → Privacy & Security → Microphone, then retry.",
-      ];
+      return ["Allow your terminal app in System Settings → Privacy & Security → Microphone, then retry."];
     case "assets":
-      return [
-        "语音模型下载失败，请检查网络后重试。",
-        "Could not download the speech model. Check your network and try again.",
-      ];
+      return ["Could not download the speech model. Check your network and try again."];
     case "unsupported":
     case "unsupported-locale":
-      return [
-        "语音输入需要 macOS 26 或更新版本。",
-        "Voice input needs macOS 26 or later.",
-      ];
+      return ["Voice input needs macOS 26 or later."];
     case "helper":
-      return [
-        "语音组件编译或启动失败（需要 Xcode Command Line Tools）。",
-        "Voice helper failed to build or start (needs Xcode Command Line Tools).",
-      ];
+      return ["Voice helper failed to build or start (needs Xcode Command Line Tools)."];
     case "crashed":
-      return [
-        "语音识别意外停止，请再试一次。",
-        "Speech recognition stopped unexpectedly. Please try again.",
-      ];
+      return ["Speech recognition stopped unexpectedly. Please try again."];
     default:
-      return [
-        "请再试一次；如果一直失败，运行 /voice setup 检查环境。",
-        "Try again; if it keeps failing, run /voice setup.",
-      ];
+      return ["Try again; if it keeps failing, run /voice setup."];
   }
 }
 
@@ -393,15 +375,15 @@ export class VoiceSession {
     const filled = Math.round(fraction * METER_WIDTH);
     const bar = t.fg("accent", "█".repeat(filled)) + t.fg("dim", "░".repeat(METER_WIDTH - filled));
     const status = this.state.speechDetected
-      ? t.fg("success", "● 听到了 · Hearing you")
-      : t.fg("muted", "○ 请说话 · Listening");
+      ? t.fg("success", "● Hearing you")
+      : t.fg("muted", "○ Listening");
     return `  ${bar}  ${status}`;
   }
 
   private textLines(width: number, styled: boolean): string[] {
     const t = this.theme;
     if (!this.state.displayText) {
-      return [`  ${t.fg("dim", "对着麦克风说话… Say something…")}`];
+      return [`  ${t.fg("dim", "Say something…")}`];
     }
     return wrapText(this.state.displayText, width - 6).map((line) => {
       const content = `  ${line}`;
@@ -415,7 +397,7 @@ export class VoiceSession {
     const out: string[] = [];
 
     if (state.phase === "error" && state.error) {
-      out.push(t.fg("warning", "⚠️  语音输入暂时不可用 · Voice input unavailable"));
+      out.push(t.fg("warning", "⚠️  Voice input unavailable"));
       out.push("");
       const detail = `${state.error.code}: ${state.error.message}`;
       for (const line of wrapText(detail, width - 4)) out.push(`  ${t.fg("error", line)}`);
@@ -424,41 +406,41 @@ export class VoiceSession {
         for (const line of wrapText(hint, width - 4)) out.push(`  ${t.fg("dim", line)}`);
       }
       out.push("");
-      out.push(`  ${t.fg("muted", "按 Enter 或 Esc 返回 · Press Enter or Esc to go back")}`);
+      out.push(`  ${t.fg("muted", "Press Enter or Esc to go back")}`);
       return out;
     }
 
     if (state.phase === "downloading") {
-      const titlePlain = "📥 正在准备语音模型 · Preparing speech model";
+      const titlePlain = "📥 Preparing speech model";
       out.push(this.headerLine(width, t.bold(t.fg("accent", titlePlain))));
       out.push("");
       const lang = state.download?.lang ?? "";
-      const langName = lang === "en-US" ? "English" : lang.startsWith("zh") ? "中文" : lang;
+      const langName = lang === "en-US" ? "English" : lang.startsWith("zh") ? "Chinese" : lang;
       const pct = Math.round((state.download?.value ?? 0) * 100);
-      out.push(`  ${t.fg("text", `正在下载 ${langName} 语音模型 · Downloading ${langName} speech model  ${pct}%`)}`);
+      out.push(`  ${t.fg("text", `Downloading ${langName} speech model  ${pct}%`)}`);
       const barWidth = Math.max(10, Math.min(30, width - 6));
       const filled = Math.round((pct / 100) * barWidth);
       out.push(
         `  ${t.fg("accent", "█".repeat(filled))}${t.fg("dim", "░".repeat(barWidth - filled))}`,
       );
-      out.push(`  ${t.fg("dim", "第一次需要下载，之后完全离线 · One-time download, then fully offline")}`);
+      out.push(`  ${t.fg("dim", "One-time download, then fully offline")}`);
       out.push("");
-      out.push(`  ${t.fg("dim", "Esc 取消 · Cancel")}`);
+      out.push(`  ${t.fg("dim", "Esc cancel")}`);
       return out;
     }
 
     if (state.phase === "preparing") {
-      const titlePlain = "🎤 正在准备语音识别… Preparing…";
+      const titlePlain = "🎤 Preparing…";
       out.push(this.headerLine(width, t.bold(t.fg("accent", titlePlain))));
       out.push("");
-      out.push(`  ${t.fg("muted", "请稍等… One moment…")}`);
+      out.push(`  ${t.fg("muted", "One moment…")}`);
       out.push("");
-      out.push(`  ${t.fg("dim", "Esc 取消 · Cancel")}`);
+      out.push(`  ${t.fg("dim", "Esc cancel")}`);
       return out;
     }
 
     if (state.phase === "finishing") {
-      const titlePlain = "✨ 正在整理文字… Finishing…";
+      const titlePlain = "✨ Finishing…";
       out.push(this.headerLine(width, t.bold(t.fg("accent", titlePlain))));
       out.push("");
       for (const line of this.textLines(width, false)) out.push(line);
@@ -466,14 +448,13 @@ export class VoiceSession {
     }
 
     // Listening
-    const titlePlain = "🎤 说话吧 · Speak now";
+    const titlePlain = "🎤 Speak now";
     out.push(this.headerLine(width, t.bold(t.fg("accent", titlePlain))));
     out.push("");
     out.push(this.meterLine());
     out.push("");
     for (const line of this.textLines(width, true)) out.push(line);
     out.push("");
-    out.push(`  ${t.fg("dim", "说完停顿一下会自动结束 · Enter 完成 · Esc 取消")}`);
     out.push(`  ${t.fg("dim", "Pause to finish automatically · Enter done · Esc cancel")}`);
     return out;
   }
