@@ -77,14 +77,34 @@ export function selectBestResult(results: ResultEntry[]): Selection | null {
   return { text: best.normalized, lang: best.lang, confidence: best.confidence };
 }
 
+const LATIN = /[A-Za-z0-9]/;
+
 /**
- * Prefix to insert before `transcript` when appending to `existing` editor
- * text. Only adds a space when two Latin words would otherwise touch.
+ * Spaces to add around `transcript` when inserting at a cursor whose surrounding
+ * editor text is `before` / `after`. Only adds a space when two Latin words
+ * would otherwise touch.
  */
+export function insertSpacingFor(
+  before: string,
+  after: string,
+  transcript: string,
+): { prefix: string; suffix: string } {
+  const clean = transcript.trim();
+  if (!clean) return { prefix: "", suffix: "" };
+  const prefix =
+    before && !/\s$/.test(before) && LATIN.test(before.slice(-1)) && LATIN.test(clean.slice(0, 1))
+      ? " "
+      : "";
+  const suffix =
+    after && !/^\s/.test(after) && LATIN.test(clean.slice(-1)) && LATIN.test(after.slice(0, 1))
+      ? " "
+      : "";
+  return { prefix, suffix };
+}
+
+/** Prefix for appending `transcript` to `existing` editor text. */
 export function insertPrefixFor(existing: string, transcript: string): string {
-  if (!existing || !transcript) return "";
-  if (/\s$/.test(existing)) return "";
-  return /[A-Za-z0-9]$/.test(existing) && /^[A-Za-z0-9]/.test(transcript) ? " " : "";
+  return insertSpacingFor(existing, "", transcript).prefix;
 }
 
 /** Appends a transcript to existing editor text without destroying it. */

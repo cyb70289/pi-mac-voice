@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   insertPrefixFor,
+  insertSpacingFor,
   insertTranscript,
   normalizeTranscript,
   selectBestResult,
@@ -70,4 +71,14 @@ test("insertPrefixFor only adds a space between Latin words", () => {
   assert.equal(insertPrefixFor("hello", "你好"), "");
   assert.equal(insertPrefixFor("你好", "hello"), "");
   assert.equal(insertPrefixFor("你好", "世界"), "");
+});
+
+test("insertSpacingFor spaces Latin words on both sides of the cursor", () => {
+  assert.deepEqual(insertSpacingFor("hello", "", "world"), { prefix: " ", suffix: "" });
+  assert.deepEqual(insertSpacingFor("", "world", "hello"), { prefix: "", suffix: " " });
+  assert.deepEqual(insertSpacingFor("hello", "world", "there"), { prefix: " ", suffix: " " });
+  assert.deepEqual(insertSpacingFor("hello ", " world", "there"), { prefix: "", suffix: "" });
+  assert.deepEqual(insertSpacingFor("你好", "世界", "hello"), { prefix: "", suffix: "" });
+  assert.deepEqual(insertSpacingFor("hello", ".", "world"), { prefix: " ", suffix: "" });
+  assert.deepEqual(insertSpacingFor("hello", "world", "   "), { prefix: "", suffix: "" });
 });

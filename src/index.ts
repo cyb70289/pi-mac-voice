@@ -10,10 +10,29 @@ import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@e
 
 import { loadConfig } from "./config.ts";
 import { ensureHelperBinary, isSupportedPlatform, runSetup } from "./helper.ts";
-import { insertPrefixFor } from "./transcript.ts";
+import { insertSpacingFor } from "./transcript.ts";
 import { VoiceSession, type VoiceResult } from "./voice-ui.ts";
 
 const DEFAULT_SHORTCUT = "ctrl+q";
+
+interface EditorLike {
+  getCursor?: () => { line: number; col: number };
+  getLines?: () => string[];
+}
+
+function cursorContext(component: unknown): { before: string; after: string } | null {
+  const editor = component as EditorLike | null;
+  if (!editor || typeof editor.getCursor !== "function" || typeof editor.getLines !== "function") {
+    return null;
+  }
+  try {
+    const { line, col } = editor.getCursor();
+    const current = editor.getLines()[line] ?? "";
+    return { before: current.slice(0, col), after: current.slice(col) };
+  } catch {
+    return null;
+  }
+}
 
 export default function (pi: ExtensionAPI) {
   const shortcut = process.env.PI_VOICE_KEY?.trim() || loadConfig().shortcut || DEFAULT_SHORTCUT;
@@ -35,9 +54,11 @@ export default function (pi: ExtensionAPI) {
       return;
     }
 
+    let editorComponent: unknown = null;
     try {
       const result = await ctx.ui.custom<VoiceResult | null>(
         (tui, theme, _keybindings, done) => {
+          editorComponent = tui.getFocusedComponent();
           const session = new VoiceSession({
             tui,
             theme,
@@ -47,13 +68,22 @@ export default function (pi: ExtensionAPI) {
           active = session;
           return session;
         },
-        { blocked: { kind: "question", message: "🎤 Voice input" } },
+        {
+          overlay: true,
+          overlayOptions: { anchor: "center", width: "80%", minWidth: 50, maxHeight: "80%" },
+          blocked: { kind: "question", message: "🎤 Voice input" },
+        },
       );
 
       if (result?.text) {
-        const existing = ctx.ui.getEditorText();
-        const prefix = insertPrefixFor(existing, result.text);
-        ctx.ui.pasteToEditor(prefix + result.text);
+        const text = result.text.trim();
+        if (text) {
+          const context = cursorContext(editorComponent);
+          const { prefix, suffix } = context
+            ? insertSpacingFor(context.before, context.after, text)
+            : insertSpacingFor(ctx.ui.getEditorText(), "", text);
+          ctx.ui.pasteToEditor(prefix + text + suffix);
+        }
       } else if (result?.reason === "nospeech") {
         ctx.ui.notify("Didn't hear anything — try again", "warning");
       } else if (result?.reason === "empty") {

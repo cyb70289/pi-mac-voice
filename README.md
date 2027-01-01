@@ -63,8 +63,9 @@ per voice session.
 
 Behavior worth knowing:
 
-- The listening screen replaces the editor, so stray keystrokes cannot type or
-  submit while recording.
+- The listening screen is shown as a focused overlay, so stray keystrokes
+  cannot type or submit while recording, and the editor keeps its text and
+  cursor position.
 - Auto-stop fires ~2 s after the last loud audio or streamed transcript update.
   VAD calibrates the room noise floor; streamed transcript text also arms the
   silence timer, so quiet speech still auto-stops.
@@ -74,7 +75,7 @@ Behavior worth knowing:
   this is the supported way to handle two languages; the Chinese model also
   picks up embedded English words, but it is not a full code-switching model.
 - Multiple final segments are joined; Chinese spacing around punctuation and
-  between characters is normalized. Text is appended at the cursor (a space is
+  between characters is normalized. Text is inserted at the cursor (a space is
   added only between Latin words); existing editor text is never replaced.
 - `nospeech` and `cancel` results are discarded.
 - Speech models are Apple system assets reserved through `AssetInventory`.

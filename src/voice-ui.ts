@@ -358,11 +358,27 @@ export class VoiceSession {
     if (this.cachedLines && this.cachedWidth === safeWidth && this.cachedVersion === this.version) {
       return this.cachedLines;
     }
-    const lines = this.buildLines(safeWidth);
+    const lines = this.frameLines(safeWidth);
     this.cachedLines = lines.map((line) => truncateToWidth(line, safeWidth));
     this.cachedWidth = safeWidth;
     this.cachedVersion = this.version;
     return this.cachedLines;
+  }
+
+  private frameLines(width: number): string[] {
+    const t = this.theme;
+    const inner = Math.max(12, width - 2);
+    const border = (char: string) => t.fg("border", char);
+    const rows = this.buildLines(inner).map((line) => {
+      const fitted = truncateToWidth(line, inner);
+      const padding = " ".repeat(Math.max(0, inner - visibleWidth(fitted)));
+      return border("│") + fitted + padding + border("│");
+    });
+    return [
+      border(`╭${"─".repeat(inner)}╮`),
+      ...rows,
+      border(`╰${"─".repeat(inner)}╯`),
+    ];
   }
 
   private headerLine(width: number, styledTitle: string): string {
